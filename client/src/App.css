@@ -1,0 +1,502 @@
+
+main {
+  width: min(100%, 520px);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+h1 {
+  font-family: "Pacifico", cursive;
+  font-size: clamp(34px, 5vw, 52px);
+  font-weight: 400;
+  color: #bd2925;
+  margin: 0 0 24px;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 25px;
+  font-weight: 600;
+  color: #542b1d;
+  margin: 8px 0;
+}
+
+p {
+  font-size: 15px;
+  color: #8b6856;
+  margin: 0 0 25px;
+}
+button {
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: 16px;
+  color: inherit;
+  cursor: pointer;
+  transition: transform 0.2s, background 0.2s;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Level selection */
+
+
+.levels {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+  margin-top: 22px;
+}
+
+.level-option {
+  flex: 1;
+  max-width: 140px;
+  padding: 24px 12px;
+  border: none;
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  color: #542b1d;
+  transition: transform 0.2s ease;
+}
+
+.level-option:nth-child(1) {
+  background: #dff0df;
+}
+
+.level-option:nth-child(2) {
+  background: #fcebcf;
+}
+
+.level-option:nth-child(3) {
+  background: #f7dbe4;
+}
+
+.level-name {
+  font-size: 21px;
+  font-weight: 600;
+}
+
+.level-count {
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.level-option:hover {
+  transform: translateY(-5px);
+}
+
+.level-option:active {
+  transform: scale(0.96);
+}
+
+@media (max-width: 480px) {
+  .levels {
+    gap: 9px;
+  }
+
+  .level-option {
+    padding: 18px 4px;
+    border-radius: 15px;
+  }
+
+  .level-name {
+    font-size: 16px;
+  }
+
+  .level-count {
+    font-size: 12px;
+  }
+}
+/* Game layout */
+
+.board {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 60px;
+  width: 100%;
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+section strong {
+  font-weight: 500;
+  font-size: 16px;
+}
+
+small {
+  color: #9b8d87;
+}
+
+/* Candy tube */
+
+.row {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+
+  width: 64px;
+  min-height: 310px;
+  padding: 8px 0;
+  gap: 3px;
+
+  border: 2px solid #cbbba5;
+  border-radius: 32px 32px 20px 20px;
+
+  background: linear-gradient(
+    90deg,
+    #e8dfd52b,
+    #ffffffaa 20%,
+    #ffffff30 60%,
+    #e8dfd545
+  );
+
+  box-shadow:
+    inset 3px 0 5px #ffffff90,
+    inset -3px 0 5px #00000006;
+}
+
+/* Candy selection */
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, 76px);
+  gap: 20px 28px;
+  justify-content: center;
+  margin-bottom: 28px;
+}
+
+.choices button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  text-transform: capitalize;
+  color: #76503b;
+  background: transparent;
+  border: none;
+}
+
+.choices button:hover:enabled .piece {
+  transform: translateY(-4px) rotate(-6deg);
+}
+
+.choices button:active:enabled .piece {
+  transform: scale(0.85);
+}
+
+.choices button:hover {
+  transform: translateY(-4px);
+}
+
+/* Actual candies */
+.piece {
+  display: block;
+  position: relative;
+  width: 62px;
+  height: 46px;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+
+  box-shadow:
+    inset 0 -4px 3px #00000018,
+    0 3px 0 #00000015;
+
+  transition: transform 0.2s ease;
+}
+
+.piece::before {
+  content: "";
+  position: absolute;
+  top: 12%;
+  left: 18%;
+  width: 28%;
+  height: 18%;
+  background: #ffffff45;
+  border-radius: 50%;
+  transform: rotate(-25deg);
+  filter: blur(2px);
+}
+.row .piece {
+  width: 49px;
+  height: 21px;
+  border-radius: 50%;
+  font-size: 0;
+  opacity: 1;
+  flex-shrink: 0;
+  animation: candyDrop 0.35s ease-out;
+}
+
+.red {
+  background: #ef7777;
+}
+
+.blue {
+  background: #82b9ea;
+}
+
+.green {
+  background: #85c99a;
+}
+
+.yellow {
+  background: #f5d66e;
+}
+
+.orange {
+  background: #f4a66e;
+}
+
+.purple {
+  background: #b59add;
+}
+
+/* Action buttons */
+aside > button,
+main > button {
+  padding: 11px 20px;
+  border-radius: 25px;
+  background: #668858;
+  color: #fff9ed;
+  border: 2px solid #668858;
+  margin: 5px;
+  font-weight: 600;
+  font-size: 15px;
+  transition: all 0.2s ease;
+}
+
+aside > button:first-of-type {
+  background: transparent;
+  color: #668858;
+}
+
+aside > button:hover:enabled,
+main > button:hover:enabled {
+  transform: translateY(-2px);
+  background: #527344;
+  color: white;
+}
+
+aside > button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+footer button {
+  margin-top: 30px;
+  font-size: 14px;
+  color: #988984;
+}
+
+footer button:hover {
+  text-decoration: underline;
+}
+
+/* Candy animation */
+
+@keyframes candyDrop {
+  0% {
+    transform: translateY(-45px) scale(0.8);
+    opacity: 0;
+  }
+
+  60% {
+    transform: translateY(3px) scale(1.08, 0.85);
+    opacity: 1;
+  }
+
+  80% {
+    transform: translateY(-5px) scale(0.96, 1.05);
+  }
+
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+/* Mobile layout */
+
+@media (max-width: 500px) {
+  .board {
+    gap: 24px;
+  }
+
+  .choices {
+    grid-template-columns: repeat(2, 60px);
+    gap: 18px;
+  }
+
+  .piece {
+    width: 42px;
+    height: 42px;
+  }
+
+  aside > button {
+    padding: 10px 16px;
+  }
+}
+
+.level-candies {
+  position: relative;
+  width: 65px;
+  height: 48px;
+  flex-shrink: 0;
+}
+
+.mini-candy {
+  position: absolute;
+  width: 37px;
+  height: 26px;
+  border-radius: 50%;
+  box-shadow:
+    inset 2px 3px 4px #ffffff40,
+    inset -2px -3px 3px #00000018,
+    0 3px 0 #00000015;
+}
+
+.mini-candy:nth-child(1) {
+  top: 0;
+  left: 0;
+  transform: rotate(-25deg);
+}
+
+.mini-candy:nth-child(2) {
+  top: 8px;
+  right: 0;
+  transform: rotate(15deg);
+}
+
+.mini-candy:nth-child(3) {
+  bottom: 0;
+  left: 12px;
+  transform: rotate(-10deg);
+}
+
+.red {
+  background: #dc4242;
+}
+
+.blue {
+  background: #429dd5;
+}
+
+.green {
+  background: #78a83d;
+}
+
+.yellow {
+  background: #f7c432;
+}
+
+.orange {
+  background: #ef8728;
+}
+
+.purple {
+  background: #ad58ac;
+}
+main > .music-toggle {
+  position: fixed;
+  top: 22px;
+  right: 25px;
+  background: transparent;
+  border: 1px solid #d9c8b5;
+  border-radius: 20px;
+  padding: 8px 16px;
+  color: #76503b;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 0.2s ease;
+}
+
+main > .music-toggle:hover:enabled {
+  background: #f5e8d8;
+  transform: none;
+}
+.victory {
+  width: min(100%, 420px);
+  text-align: center;
+  animation: victoryEnter 0.5s ease;
+}
+
+.victory h2 {
+  font-family: "Pacifico", cursive;
+  font-size: 36px;
+  font-weight: 400;
+  color: #bd2925;
+  margin-bottom: 12px;
+}
+
+.stats {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 22px 0;
+  font-size: 15px;
+}
+
+.stats th {
+  color: #668858;
+  font-weight: 600;
+  padding: 12px 6px;
+}
+
+.stats td {
+  padding: 14px 6px;
+  border-bottom: 1px solid #eadbca;
+}
+
+.stats td:first-child,
+.stats th:first-child {
+  text-align: left;
+}
+
+.duration {
+  font-size: 15px;
+  color: #76503b;
+  margin: 20px 0;
+}
+
+.play-again {
+  background: #668858;
+  color: #fff9ed;
+  border: none;
+  border-radius: 25px;
+  padding: 13px 36px;
+  font-size: 17px;
+  transition: transform 0.2s ease;
+}
+
+.play-again:hover {
+  transform: translateY(-3px);
+}
+
+@keyframes victoryEnter {
+  from {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
