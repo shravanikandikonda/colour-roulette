@@ -500,3 +500,43 @@ main > .music-toggle:hover:enabled {
     transform: translateY(0);
   }
 }
+.room-code {
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: 6px;
+  color: #668858;
+  background: #e5efdc;
+  padding: 18px 30px;
+  border-radius: 18px;
+  margin-bottom: 24px;
+  user-select: all;
+}
+
+.room-input {
+  width: min(100%, 240px);
+  padding: 14px;
+  margin-bottom: 20px;
+  border: 2px solid #ddcbb8;
+  border-radius: 16px;
+  background: #fffdf9;
+  font-family: inherit;
+  font-size: 23px;
+  text-align: center;
+  letter-spacing: 5px;
+  color: #542b1d;
+  outline: none;
+}
+
+.room-input:focus {
+  border-color: #668858;
+}
+
+.room-input::placeholder {
+  color: #c9b8a8;
+}
+
+.room-error {
+  color: #bd2925;
+  font-size: 14px;
+  margin-top: 18px;
+}

@@ -1,8 +1,11 @@
 import { useState, useEffect } from "react";
+import { socket } from "./socket";
 import confetti from "canvas-confetti";
 import {COLORS, type Color} from './gameLogic'
 import { startMusic, stopMusic } from "./music";
 import './App.css'
+import OnlineGame from "./OnlineGame";
+import { playPop } from "./sound";
 
 const levels = [12, 15, 17]
 type Phase = 'pass' | 'build' | 'guess' | 'remove' | 'miss' | 'won'
@@ -21,6 +24,7 @@ const [duration, setDuration] = useState(0);
   const building = phase === 'build'
   const targetIndex =
   target !== null ? stack.lastIndexOf(target) : -1;
+
 
   function save(next: Color[]) {
     setStacks(stacks.map((s,i) => i === player ? next : s))
@@ -48,44 +52,6 @@ const [duration, setDuration] = useState(0);
     if (!target) setPhase(stack.length ? 'guess' : 'build')
     else setPhase(stack.includes(target) ? 'remove' : 'miss')
   }
-function playPop() {
-  const audio = new AudioContext();
-  const oscillator = audio.createOscillator();
-  const gain = audio.createGain();
-
-  const now = audio.currentTime;
-
-  oscillator.type = "sine";
-
-  oscillator.frequency.setValueAtTime(500, now);
-
-  oscillator.frequency.exponentialRampToValueAtTime(
-    140,
-    now + 0.3
-  );
-
-  gain.gain.setValueAtTime(0.001, now);
-
-  gain.gain.exponentialRampToValueAtTime(
-    0.2,
-    now + 0.04
-  );
-
-  gain.gain.exponentialRampToValueAtTime(
-    0.001,
-    now + 0.35
-  );
-
-  oscillator.connect(gain);
-  gain.connect(audio.destination);
-
-  oscillator.start(now);
-  oscillator.stop(now + 0.35);
-
-  oscillator.onended = () => {
-    void audio.close();
-  };
-}
   function pop() {
   if (phase !== "remove" || target === null) return;
 
@@ -267,6 +233,48 @@ useEffect(() => {
 export default function App() {
   const [size, setSize] = useState<number | null>(null);
   const [musicOn, setMusicOn] = useState(true);
+ const [mode, setMode] = useState<
+  "home" | "offline" | "create" | "join" | "waiting" | "online"
+>("home");
+
+const [roomCode, setRoomCode] = useState("");
+const [inputCode, setInputCode] = useState("");
+const [error, setError] = useState("");
+const [playerNumber, setPlayerNumber] = useState(0);
+useEffect(() => {
+  function handleCreated(code: string) {
+    setRoomCode(code);
+    setError("");
+    setMode("waiting");
+  }
+function handleStart(data: {
+  roomCode: string;
+  size: number;
+  playerNumber: number;
+}) {
+  setRoomCode(data.roomCode);
+  setSize(data.size);
+  setPlayerNumber(data.playerNumber);
+  setError("");
+  setMode("online");
+}
+  function handleError(message: string) {
+    setError(message);
+  }
+
+  socket.on("room_created", handleCreated);
+  socket.on("game_start", handleStart);
+  socket.on("room_error", handleError);
+
+  socket.connect();
+
+  return () => {
+    socket.off("room_created", handleCreated);
+    socket.off("game_start", handleStart);
+    socket.off("room_error", handleError);
+    socket.disconnect();
+  };
+}, []);
 
 function toggleMusic() {
   if (musicOn) {
@@ -277,50 +285,119 @@ function toggleMusic() {
 
   setMusicOn(!musicOn);
 }
+function createRoom(count: number) {
+  setError("");
+  socket.emit("create_room", count);
+}
 
+function joinRoom() {
+  console.log("Join button clicked");
+  console.log("Room code:", inputCode);
+  console.log("Socket connected:", socket.connected);
 
-  return (
-   <main>
- <button
-  className="music-toggle"
-  onClick={toggleMusic}
-  aria-label="Toggle background music"
-  aria-pressed={musicOn}
->
-  {musicOn ? "Music on" : "Music off"}
-</button>
-  <h1>Colour Roulette</h1>
-
-      {size === null ? (
-        <>
-          <h2>Pick your sweetness!</h2>
-          <p>Two players. One sweet victory.</p>
-
-        <div className="levels">
-  {levels.map((count, i) => (
-    <button
-      key={count}
-      className="level-option"
-    onClick={() => {
-  setSize(count);
-
-  if (musicOn) {
-    startMusic();
+  if (!socket.connected) {
+    setError("Server is disconnected");
+    return;
   }
-}}
-    >
-      <span className="level-name">
-        {["Easy", "Medium", "Hard"][i]}
-      </span>
 
-      <span className="level-count">
-        {count} Candies
-      </span>
-    </button>
-  ))}
-</div>
+  if (inputCode.trim().length !== 6) {
+    setError("Enter a valid six-character room code");
+    return;
+  }
+
+  setError("");
+  socket.emit("join_room", inputCode);
+}
+
+    return (
+    <main>
+      <button
+        className="music-toggle"
+        onClick={toggleMusic}
+        aria-label="Toggle background music"
+        aria-pressed={musicOn}
+      >
+        {musicOn ? "Music on" : "Music off"}
+      </button>
+
+      <h1>Colour Roulette</h1>
+
+      {mode === "home" && (
+        <>
+          <h2>Let's play!</h2>
+          <p>Choose how you want to play.</p>
+
+          <div className="levels">
+            <button
+              className="level-option"
+              onClick={() => setMode("offline")}
+            >
+              <span className="level-name">Play Offline</span>
+            </button>
+
+            <button
+              className="level-option"
+              onClick={() => setMode("create")}
+            >
+              <span className="level-name">Create Room</span>
+            </button>
+
+            <button
+              className="level-option"
+              onClick={() => setMode("join")}
+            >
+              <span className="level-name">Join Room</span>
+            </button>
+          </div>
         </>
-      ) : (
+      )}
+
+      {(mode === "offline" || mode === "create") &&
+        size === null && (
+          <>
+            <h2>Pick your sweetness!</h2>
+            <p>Two players. One sweet victory.</p>
+
+            <div className="levels">
+              {levels.map((count, i) => (
+                <button
+                  key={count}
+                  className="level-option"
+                  onClick={() => {
+                    if (musicOn) startMusic();
+
+                    if (mode === "offline") {
+                      setSize(count);
+                    } else {
+                      createRoom(count);
+                    }
+                  }}
+                >
+                  <span className="level-name">
+                    {["Easy", "Medium", "Hard"][i]}
+                  </span>
+
+                  <span className="level-count">
+                    {count} Candies
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <footer>
+              <button
+                onClick={() => {
+                  setError("");
+                  setMode("home");
+                }}
+              >
+                Back
+              </button>
+            </footer>
+          </>
+        )}
+
+      {mode === "offline" && size !== null && (
         <>
           <Round size={size} />
 
@@ -337,6 +414,68 @@ function toggleMusic() {
           </footer>
         </>
       )}
+
+      {mode === "waiting" && (
+        <>
+          <h2>Room Created!</h2>
+
+          <p>Share this code with your friend.</p>
+
+          <div className="room-code">
+            {roomCode}
+          </div>
+
+          <p>Waiting for another player...</p>
+        </>
+      )}
+
+      {mode === "join" && (
+        <>
+          <h2>Join a Room</h2>
+
+          <p>Enter your friend's room code.</p>
+
+          <input
+            className="room-input"
+            type="text"
+            placeholder="ABC123"
+            maxLength={6}
+            value={inputCode}
+            onChange={(e) =>
+              setInputCode(e.target.value.toUpperCase())
+            }
+          />
+
+          <button
+            onClick={() => {
+              if (musicOn) startMusic();
+              joinRoom();
+            }}
+          >
+            Join Room
+          </button>
+
+          <footer>
+            <button
+              onClick={() => {
+                setError("");
+                setInputCode("");
+                setMode("home");
+              }}
+            >
+              Back
+            </button>
+          </footer>
+        </>
+      )}
+
+ {mode === "online" && size !== null && (
+  <OnlineGame
+    size={size}
+    playerNumber={playerNumber}
+    roomCode={roomCode}
+  />
+)}
     </main>
   );
 }
