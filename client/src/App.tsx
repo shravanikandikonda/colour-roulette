@@ -4,7 +4,7 @@ import {COLORS, type Color} from './gameLogic'
 import { startMusic, stopMusic } from "./music";
 import './App.css'
 
-const levels = [2, 15, 17]
+const levels = [12, 15, 17]
 type Phase = 'pass' | 'build' | 'guess' | 'remove' | 'miss' | 'won'
 
 function Round({size}: {size: number}) {
