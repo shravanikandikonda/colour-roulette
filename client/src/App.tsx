@@ -4,7 +4,9 @@ import confetti from "canvas-confetti";
 import {COLORS, type Color} from './gameLogic'
 import { startMusic, stopMusic } from "./music";
 import './App.css'
-import OnlineGame from "./OnlineGame";
+import OnlineGame, {
+  type RestoredSession
+} from "./OnlineGame";
 import { playPop } from "./sound";
 
 const levels = [12, 15, 17]
@@ -241,6 +243,10 @@ const [roomCode, setRoomCode] = useState("");
 const [inputCode, setInputCode] = useState("");
 const [error, setError] = useState("");
 const [playerNumber, setPlayerNumber] = useState(0);
+const [copyMessage, setCopyMessage] = useState("");
+const [notice, setNotice] = useState("");
+const [restoredSession, setRestoredSession] =
+  useState<RestoredSession | null>(null);
 useEffect(() => {
   function handleCreated(code: string) {
     setRoomCode(code);
@@ -251,28 +257,103 @@ function handleStart(data: {
   roomCode: string;
   size: number;
   playerNumber: number;
+ 
+ 
 }) {
+  sessionStorage.setItem("activeRoom", data.roomCode);
   setRoomCode(data.roomCode);
   setSize(data.size);
   setPlayerNumber(data.playerNumber);
   setError("");
   setMode("online");
+  setRestoredSession(null);
 }
   function handleError(message: string) {
+     console.log("Room error:", message);
     setError(message);
   }
+function handleRestore(data: RestoredSession) {
+  sessionStorage.setItem("activeRoom", data.roomCode);
+  setRoomCode(data.roomCode);
+  setPlayerNumber(data.playerNumber);
+  setRestoredSession(data);
+  setError("");
+  setNotice("");
 
+  if (data.status === "waiting") {
+    setSize(null);
+    setMode("waiting");
+  } else {
+    setSize(data.size);
+    setMode("online");
+  }
+}
+
+socket.on("session_restored", handleRestore);
   socket.on("room_created", handleCreated);
   socket.on("game_start", handleStart);
   socket.on("room_error", handleError);
-
   socket.connect();
 
   return () => {
+    socket.off("session_restored", handleRestore);
     socket.off("room_created", handleCreated);
     socket.off("game_start", handleStart);
     socket.off("room_error", handleError);
     socket.disconnect();
+  };
+}, []);
+useEffect(() => {
+  const params = new URLSearchParams(
+    window.location.search
+  );
+
+  const code = params.get("room");
+
+  if (code && /^[A-Z0-9]{6}$/i.test(code)) {
+    setInputCode(code.toUpperCase());
+    setMode("join");
+  }
+}, []);
+useEffect(() => {
+  function resetRoom() {
+    sessionStorage.removeItem("activeRoom");
+
+    setMode("home");
+    setSize(null);
+    setRoomCode("");
+    setInputCode("");
+    setPlayerNumber(0);
+    setError("");
+    setCopyMessage("");
+setRestoredSession(null);
+    window.history.replaceState(
+      {},
+      "",
+      window.location.pathname
+    );
+  }
+
+  function handleRoomLeft() {
+    resetRoom();
+    setNotice("");
+  }
+
+  function handleOpponentLeft() {
+    resetRoom();
+    setNotice("Your opponent left the room.");
+
+    setTimeout(() => {
+      setNotice("");
+    }, 4000);
+  }
+
+  socket.on("room_left", handleRoomLeft);
+  socket.on("opponent_left", handleOpponentLeft);
+
+  return () => {
+    socket.off("room_left", handleRoomLeft);
+    socket.off("opponent_left", handleOpponentLeft);
   };
 }, []);
 
@@ -284,6 +365,54 @@ function toggleMusic() {
   }
 
   setMusicOn(!musicOn);
+}
+async function copyRoomCode() {
+  try {
+    await navigator.clipboard.writeText(roomCode);
+
+    setCopyMessage("Room code copied!");
+
+    setTimeout(() => {
+      setCopyMessage("");
+    }, 2000);
+  } catch {
+    setCopyMessage("Couldn't copy. Please copy manually.");
+  }
+}
+
+async function copyInviteLink() {
+  const link = `${window.location.origin}/?room=${roomCode}`;
+
+  try {
+    await navigator.clipboard.writeText(link);
+
+    setCopyMessage("Invite link copied!");
+
+    setTimeout(() => {
+      setCopyMessage("");
+    }, 2000);
+  } catch {
+    setCopyMessage("Couldn't copy the invite link.");
+  }
+}
+function leaveRoom() {
+  const confirmed = window.confirm(
+    "Are you sure you want to leave this room?"
+  );
+
+  if (confirmed) {
+    socket.emit("leave_room");
+  }
+}
+function reconnectGame() {
+  setError("");
+
+  if (!socket.connected) {
+    socket.connect();
+    return;
+  }
+
+  socket.emit("resume_game");
 }
 function createRoom(count: number) {
   setError("");
@@ -321,6 +450,19 @@ function joinRoom() {
       </button>
 
       <h1>Colour Roulette</h1>
+      {(mode === "home" || mode === "join") &&
+  sessionStorage.getItem("activeRoom") && (
+    <div className="resume-game">
+      <p>You have an unfinished game.</p>
+
+      <button
+        className="play-again"
+        onClick={reconnectGame}
+      >
+        Reconnect to Game
+      </button>
+    </div>
+  )}
 
       {mode === "home" && (
         <>
@@ -415,19 +557,35 @@ function joinRoom() {
         </>
       )}
 
-      {mode === "waiting" && (
-        <>
-          <h2>Room Created!</h2>
+     {mode === "waiting" && (
+  <>
+    <h2>Room Created!</h2>
 
-          <p>Share this code with your friend.</p>
+    <p>Invite a friend to play.</p>
 
-          <div className="room-code">
-            {roomCode}
-          </div>
+    <div className="room-code">
+      {roomCode}
+    </div>
 
-          <p>Waiting for another player...</p>
-        </>
-      )}
+    <div className="invite-actions">
+      <button onClick={copyRoomCode}>
+        Copy Code
+      </button>
+
+      <button onClick={copyInviteLink}>
+        Copy Invite Link
+      </button>
+    </div>
+
+    <p className="copy-message">
+      {copyMessage}
+    </p>
+
+    <p className="waiting-text">
+      Waiting for your opponent...
+    </p>
+  </>
+)}
 
       {mode === "join" && (
         <>
@@ -445,7 +603,11 @@ function joinRoom() {
               setInputCode(e.target.value.toUpperCase())
             }
           />
-
+{error && (
+  <p className="room-error" role="alert">
+    {error}
+  </p>
+)}
           <button
             onClick={() => {
               if (musicOn) startMusic();
@@ -470,11 +632,31 @@ function joinRoom() {
       )}
 
  {mode === "online" && size !== null && (
-  <OnlineGame
-    size={size}
-    playerNumber={playerNumber}
-    roomCode={roomCode}
-  />
+<OnlineGame
+  size={size}
+  playerNumber={playerNumber}
+  roomCode={roomCode}
+  restoredSession={restoredSession}
+/>
+)}
+{(mode === "waiting" || mode === "online") && (
+  <button
+    className="leave-room"
+    onClick={leaveRoom}
+  >
+    Leave Room
+  </button>
+)}
+
+{notice && mode === "home" && (
+  <p className="room-notice">
+    {notice}
+  </p>
+)}
+{error && mode !== "join" && (
+  <p className="room-error" role="alert">
+    {error}
+  </p>
 )}
     </main>
   );

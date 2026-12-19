@@ -536,7 +536,219 @@ main > .music-toggle:hover:enabled {
 }
 
 .room-error {
-  color: #bd2925;
+  background: #fbe4df;
+  color: #a33d32;
+  border: 1px solid #efc4bb;
+  border-radius: 12px;
+  padding: 10px 18px;
   font-size: 14px;
-  margin-top: 18px;
+  margin: 10px 0 18px;
+}
+.invite-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.invite-actions button {
+  padding: 12px 20px;
+  background: #668858;
+  color: #fff9ed;
+  border: 2px solid #668858;
+  border-radius: 25px;
+  font-size: 15px;
+  font-weight: 500;
+  transition: transform 0.2s ease;
+}
+
+.invite-actions button:first-child {
+  background: transparent;
+  color: #668858;
+}
+
+.invite-actions button:hover {
+  transform: translateY(-3px);
+}
+
+.invite-actions button:active {
+  transform: scale(0.96);
+}
+
+.copy-message {
+  color: #668858;
+  font-size: 14px;
+  min-height: 20px;
+  margin: 12px 0;
+}
+
+.waiting-text {
+  animation: waitingPulse 2s ease-in-out infinite;
+}
+
+@keyframes waitingPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
+}
+main > .leave-room {
+  position: fixed;
+  top: 22px;
+  left: 25px;
+  background: transparent;
+  border: 1px solid #d9b6aa;
+  border-radius: 20px;
+  padding: 8px 16px;
+  color: #ad5146;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 0.2s ease;
+}
+
+main > .leave-room:hover:enabled {
+  background: #f9e3dc;
+  transform: none;
+}
+
+.room-notice {
+  margin-top: 24px;
+  color: #ad5146;
+  font-size: 15px;
+}
+.reconnection {
+  text-align: center;
+  padding: 25px;
+}
+
+.countdown {
+  width: 100px;
+  height: 100px;
+  margin: 24px auto;
+  border-radius: 50%;
+  background: #fcebcf;
+  border: 3px solid #e8c48c;
+  display: grid;
+  place-items: center;
+  font-size: 32px;
+  font-weight: 600;
+  color: #76503b;
+}
+
+.reconnection p {
+  color: #8b6856;
+}
+.resume-game {
+  margin-bottom: 25px;
+  text-align: center;
+}
+
+.resume-game p {
+  margin-bottom: 12px;
+  color: #76503b;
+}
+
+.resume-game button {
+  background: #668858;
+  color: #fff9ed;
+  padding: 12px 24px;
+  border: none;
+  border-radius: 25px;
+  font-size: 16px;
+  cursor: pointer;
+}
+@media (max-width: 480px) {
+  #root {
+    padding: 16px;
+  }
+
+  main {
+    width: 100%;
+    max-width: 420px;
+  }
+
+  .levels {
+    gap: 8px;
+    width: 100%;
+  }
+
+  .level-option {
+    min-width: 0;
+    padding: 18px 3px;
+    justify-content: center;
+    min-height: 76px;
+  }
+
+  .level-name {
+    font-size: clamp(12px, 3.6vw, 16px);
+    white-space: nowrap;
+  }
+
+  .level-count {
+    font-size: 12px;
+  }
+
+  .board {
+    gap: 20px;
+    justify-content: center;
+  }
+
+  .choices {
+    grid-template-columns: repeat(2, 65px);
+    gap: 16px 12px;
+  }
+
+  .choices .piece {
+    width: 46px;
+    height: 38px;
+  }
+
+  .choices button {
+    min-height: 56px;
+    touch-action: manipulation;
+  }
+
+  .row .piece {
+    width: 46px;
+    height: 19px;
+  }
+
+  main > .music-toggle,
+  main > .leave-room {
+    top: 15px;
+    font-size: 13px;
+    padding: 9px 14px;
+    min-height: 40px;
+  }
+
+  main > .music-toggle {
+    right: 14px;
+  }
+
+  main > .leave-room {
+    left: 14px;
+  }
+
+  main:has(.board) {
+    padding-top: 50px;
+  }
+
+  main:has(.board) h1 {
+    font-size: 32px;
+    margin-bottom: 12px;
+  }
+
+  main:has(.board) h2 {
+    font-size: 21px;
+    margin: 6px 0;
+  }
+
+  main:has(.board) p {
+    font-size: 14px;
+    margin-bottom: 14px;
+  }
 }

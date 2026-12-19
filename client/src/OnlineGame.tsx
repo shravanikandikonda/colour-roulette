@@ -3,10 +3,22 @@ import { COLORS, type Color } from "./gameLogic";
 import { socket } from "./socket";
 import confetti from "canvas-confetti";
 import { playPop } from "./sound";
+export type RestoredSession = {
+  roomCode: string;
+  playerNumber: number;
+  size: number;
+  stack: Color[];
+  locked: boolean;
+  turn: number;
+  status: string;
+  paused: boolean;
+  target: Color | null;
+};
 type OnlineGameProps = {
   size: number;
   playerNumber: number;
   roomCode: string;
+  restoredSession: RestoredSession | null;
 };
 type MatchStats = {
   winner: number;
@@ -20,6 +32,7 @@ export default function OnlineGame({
   size,
   playerNumber,
   roomCode,
+  restoredSession,
 }: OnlineGameProps) {
 
   const [stack, setStack] = useState<Color[]>([]);
@@ -39,7 +52,9 @@ export default function OnlineGame({
     const [stats, setStats] = useState<MatchStats | null>(null);
     const [rematchWaiting, setRematchWaiting] = useState(false);
 const [rematchRequested, setRematchRequested] = useState(false);
-
+const [paused, setPaused] = useState(false);
+const [countdown, setCountdown] = useState(30);
+const [connectionLost, setConnectionLost] = useState(false);
   useEffect(() => {
 
     function handleLocked() {
@@ -104,12 +119,7 @@ function handleGameOver(data: MatchStats) {
   setMessage("");
 }  
 
-    function handleDisconnect() {
-      setDisconnected(true);
-      setPlaying(false);
-      setPending(false);
-      setWaiting(false);
-    }
+    
 
     socket.on("stack_locked", handleLocked);
     socket.on("start_playing", handleStart);
@@ -120,8 +130,7 @@ function handleGameOver(data: MatchStats) {
     socket.on("turn_changed", handleTurnChange);
     socket.on("guess_missed", handleMiss);
     socket.on("game_over", handleGameOver);
-    socket.on("opponent_disconnected", handleDisconnect);
-    socket.on("disconnect", handleDisconnect);
+  
 
     return () => {
       socket.off("stack_locked", handleLocked);
@@ -133,8 +142,7 @@ function handleGameOver(data: MatchStats) {
       socket.off("turn_changed", handleTurnChange);
       socket.off("guess_missed", handleMiss);
       socket.off("game_over", handleGameOver);
-      socket.off("opponent_disconnected", handleDisconnect);
-      socket.off("disconnect", handleDisconnect);
+
     };
   }, [playerNumber]);
 useEffect(() => {
@@ -207,6 +215,91 @@ useEffect(() => {
     socket.off("rematch_started", handleRestart);
   };
 }, []);
+useEffect(() => {
+  let timer: ReturnType<typeof setInterval> | undefined;
+
+  function handlePause(data: { deadline: number }) {
+    setPaused(true);
+
+    clearInterval(timer);
+
+    function updateCountdown() {
+      const remaining = Math.max(
+        0,
+        Math.ceil((data.deadline - Date.now()) / 1000)
+      );
+
+      setCountdown(remaining);
+
+      if (remaining === 0) {
+        clearInterval(timer);
+      }
+    }
+
+    updateCountdown();
+
+    timer = setInterval(updateCountdown, 1000);
+  }
+
+  function handleResume() {
+    clearInterval(timer);
+    setPaused(false);
+    setConnectionLost(false);
+    setPending(false);
+    setCountdown(30);
+  }
+
+  function handleConnectionLost() {
+    setConnectionLost(true);
+  }
+
+  socket.on("opponent_reconnecting", handlePause);
+  socket.on("player_reconnected", handleResume);
+  socket.on("disconnect", handleConnectionLost);
+
+  return () => {
+    clearInterval(timer);
+
+    socket.off("opponent_reconnecting", handlePause);
+    socket.off("player_reconnected", handleResume);
+    socket.off("disconnect", handleConnectionLost);
+  };
+}, []);
+useEffect(() => {
+  if (!restoredSession) return;
+
+  const data = restoredSession;
+
+  if (data.locked) {
+    setStack(data.stack);
+  }
+
+  setLocked(data.locked);
+  setTurn(data.turn);
+  setTarget(data.target);
+  setPaused(data.paused);
+  setConnectionLost(false);
+  setDisconnected(false);
+  setPending(false);
+
+  setPlaying(
+    data.status === "playing" ||
+    data.status === "removing"
+  );
+
+  setWaiting(
+    data.status === "removing" &&
+    data.turn === data.playerNumber
+  );
+
+  if (data.target) {
+    setMessage(
+      `Opponent guessed ${data.target}. Click the matching candy.`
+    );
+  } else {
+    setMessage("");
+  }
+}, [restoredSession]);
   function addCandy(color: Color) {
     if (stack.length < size && !locked && !pending) {
       setStack([...stack, color]);
@@ -249,11 +342,9 @@ useEffect(() => {
     setPending(true);
     socket.emit("confirm_removal");
   }
-
-  function returnHome() {
-    window.location.reload();
-  }
-
+function returnHome() {
+  socket.emit("leave_room");
+}
 if (winner !== null && stats) {
   return (
     <div className="victory">
@@ -335,7 +426,31 @@ if (winner !== null && stats) {
     </div>
   );
 }
+if (paused || connectionLost) {
+  return (
+    <div className="reconnection">
+      <h2>
+        {connectionLost
+          ? "Connection lost"
+          : "Opponent disconnected"}
+      </h2>
 
+      <p>
+        {connectionLost
+          ? "Trying to reconnect..."
+          : "Waiting for your opponent..."}
+      </p>
+
+      {!connectionLost && (
+        <div className="countdown">
+          {countdown}s
+        </div>
+      )}
+
+      <p>Game paused</p>
+    </div>
+  );
+}
   if (disconnected) {
     return (
       <>

@@ -26,6 +26,9 @@ app.get("/", (req, res) => {
 
 // Store active rooms
 const rooms = new Map();
+const sessions = new Map();
+
+const RECONNECT_TIME = 30000;
 
 // Generate a unique six-character room code
 function generateRoomCode() {
@@ -47,14 +50,248 @@ function generateRoomCode() {
 
   return code;
 }
+function closeRoom(roomCode) {
+  const room = rooms.get(roomCode);
+
+  if (!room) return;
+
+  for (const [sessionId, session] of sessions) {
+    if (session.roomCode === roomCode) {
+      clearTimeout(session.timer);
+      sessions.delete(sessionId);
+    }
+  }
+
+  for (const playerId of room.players) {
+    const player = io.sockets.sockets.get(playerId);
+
+    if (player) {
+      player.leave(roomCode);
+      player.data.roomCode = null;
+    }
+  }
+
+  rooms.delete(roomCode);
+}
+
+function getMatchStats(room, winner) {
+  return {
+    winner,
+
+    guesses: room.guesses,
+
+    hits: room.hits,
+
+    misses: [
+      room.guesses[0] - room.hits[0],
+      room.guesses[1] - room.hits[1]
+    ],
+
+    eliminated: [
+      room.size - room.stacks[1].length,
+      room.size - room.stacks[0].length
+    ],
+
+    duration: room.startTime
+      ? Math.floor(
+          ((room.pausedAt ?? Date.now()) -
+            room.startTime) / 1000
+        )
+      : 0
+  };
+}
+io.use((socket, next) => {
+  const sessionId = socket.handshake.auth.sessionId;
+
+  if (
+    typeof sessionId !== "string" ||
+    !/^[a-f0-9-]{36}$/i.test(sessionId)
+  ) {
+    return next(new Error("Invalid session"));
+  }
+
+  const existing = sessions.get(sessionId);
+
+  if (
+    existing &&
+    io.sockets.sockets.has(existing.socketId)
+  ) {
+    return next(new Error("Session already active"));
+  }
+
+  socket.data.sessionId = sessionId;
+
+  next();
+});
 
 // Handle player connections
 io.on("connection", (socket) => {
   console.log("Player connected:", socket.id);
+  const sessionId = socket.data.sessionId;
+const existingSession = sessions.get(sessionId);
 
+if (existingSession) {
+  const roomCode = existingSession.roomCode;
+  const room = rooms.get(roomCode);
+
+  if (room) {
+    clearTimeout(existingSession.timer);
+
+    const index = existingSession.playerIndex;
+
+    room.players[index] = socket.id;
+
+    existingSession.socketId = socket.id;
+    existingSession.timer = null;
+    existingSession.deadline = null;
+
+    socket.data.roomCode = roomCode;
+
+    socket.join(roomCode);
+
+    const allConnected = room.players.every(
+      id => io.sockets.sockets.has(id)
+    );
+
+    if (allConnected) {
+      if (room.startTime && room.pausedAt) {
+        room.startTime += Date.now() - room.pausedAt;
+      }
+
+      room.paused = false;
+      room.pausedAt = null;
+    }
+
+    socket.emit("session_restored", {
+      roomCode,
+      playerNumber: index + 1,
+      size: room.size,
+      stack: room.stacks[index],
+      locked: room.locked[index],
+      turn: room.turn + 1,
+      status: room.status,
+      paused: Boolean(room.paused),
+      target:
+        room.status === "removing" &&
+        index !== room.turn
+          ? room.target
+          : null
+    });
+
+    if (allConnected) {
+      io.to(roomCode).emit("player_reconnected");
+    }
+
+    console.log("Player reconnected:", roomCode);
+
+  } else {
+    sessions.delete(sessionId);
+  }
+}
+socket.use(([event], next) => {
+  const room = rooms.get(socket.data.roomCode);
+
+  const gameEvents = [
+    "lock_stack",
+    "guess_color",
+    "confirm_removal",
+    "request_rematch"
+  ];
+
+  if (room?.paused && gameEvents.includes(event)) {
+    socket.emit(
+      "room_error",
+      "Waiting for opponent to reconnect"
+    );
+
+    return;
+  }
+
+  next();
+});
+socket.on("resume_game", () => {
+  const sessionId = socket.data.sessionId;
+  const session = sessions.get(sessionId);
+
+  if (!session) {
+    socket.emit("room_error", "No active session found");
+    return;
+  }
+
+  const roomCode = session.roomCode;
+  const room = rooms.get(roomCode);
+
+  if (!room) {
+    socket.emit("room_error", "Room has expired");
+    return;
+  }
+
+  if (session.deadline && Date.now() >= session.deadline) {
+    socket.emit("room_error", "Reconnection time expired");
+    return;
+  }
+
+  const index = session.playerIndex;
+
+  if (
+    session.socketId !== socket.id &&
+    io.sockets.sockets.has(session.socketId)
+  ) {
+    socket.emit("room_error", "Session already active");
+    return;
+  }
+
+  clearTimeout(session.timer);
+
+  room.players[index] = socket.id;
+
+  session.socketId = socket.id;
+  session.timer = null;
+  session.deadline = null;
+
+  socket.data.roomCode = roomCode;
+  socket.join(roomCode);
+
+  const allConnected = room.players.every(
+    id => io.sockets.sockets.has(id)
+  );
+
+  if (allConnected) {
+    if (room.startTime && room.pausedAt) {
+      room.startTime += Date.now() - room.pausedAt;
+    }
+
+    room.paused = false;
+    room.pausedAt = null;
+  }
+
+  socket.emit("session_restored", {
+    roomCode,
+    playerNumber: index + 1,
+    size: room.size,
+    stack: room.stacks[index],
+    locked: room.locked[index],
+    turn: room.turn + 1,
+    status: room.status,
+    paused: Boolean(room.paused),
+    target:
+      room.status === "removing" &&
+      index !== room.turn
+        ? room.target
+        : null
+  });
+
+  if (allConnected) {
+    io.to(roomCode).emit("player_reconnected");
+  }
+
+  console.log("Manual reconnection:", roomCode);
+});
   // Create a room
   socket.on("create_room", (size) => {
     if (![12, 15, 17].includes(size)) {
+      console.log("Create room request received:", size);
+console.log("Existing room:", socket.data.roomCode);
       socket.emit("room_error", "Invalid difficulty");
       return;
     }
@@ -80,7 +317,13 @@ rematch: [false, false]
 
     socket.join(roomCode);
     socket.data.roomCode = roomCode;
-
+sessions.set(socket.data.sessionId, {
+  socketId: socket.id,
+  roomCode: roomCode,
+  playerIndex: 0,
+  timer: null,
+  deadline: null
+});
     console.log("Room created:", roomCode);
 
     socket.emit("room_created", roomCode);
@@ -98,6 +341,7 @@ rematch: [false, false]
     const roomCode = code.trim().toUpperCase();
     const room = rooms.get(roomCode);
 
+
     if (!room) {
       socket.emit("room_error", "Room does not exist");
       return;
@@ -107,17 +351,34 @@ rematch: [false, false]
       socket.emit("room_error", "Already in a room");
       return;
     }
+if (room.players.length >= 2) {
+  console.log("Join rejected: Room is full", roomCode);
 
-    if (room.players.length >= 2) {
-      socket.emit("room_error", "Room is full");
-      return;
-    }
+  socket.emit(
+    "room_error",
+    "Room is full. Only two players are allowed."
+  );
 
+  return;
+}
+if (room.paused) {
+  socket.emit(
+    "room_error",
+    "Waiting for a player to reconnect"
+  );
+  return;
+}
     room.players.push(socket.id);
 
     socket.join(roomCode);
     socket.data.roomCode = roomCode;
-
+    sessions.set(socket.data.sessionId, {
+  socketId: socket.id,
+  roomCode: roomCode,
+  playerIndex: 1,
+  timer: null,
+  deadline: null
+});
     room.status = "building";
 
     console.log("Player joined room:", roomCode);
@@ -367,38 +628,83 @@ socket.on("request_rematch", () => {
     socket.to(roomCode).emit("rematch_requested");
   }
 });
+// Handle voluntary room exit
+socket.on("leave_room", () => {
+  const roomCode = socket.data.roomCode;
+
+  if (roomCode) {
+    socket.to(roomCode).emit("opponent_left");
+
+    closeRoom(roomCode);
+  }
+
+  socket.emit("room_left");
+});
   // Handle disconnection
-  socket.on("disconnect", () => {
-    console.log("Player disconnected:", socket.id);
+  // Handle temporary disconnection
+socket.on("disconnect", (reason) => {
+  console.log("Disconnection detected:", socket.id);
+  console.log("Reason:", reason);
+  const sessionId = socket.data.sessionId;
+  const session = sessions.get(sessionId);
 
-    const roomCode = socket.data.roomCode;
+  if (!session || session.socketId !== socket.id) {
+    return;
+  }
 
-    if (!roomCode) return;
+  const roomCode = session.roomCode;
+  const room = rooms.get(roomCode);
 
-    const room = rooms.get(roomCode);
+  if (!room) {
+    sessions.delete(sessionId);
+    return;
+  }
 
-    if (!room) return;
+  console.log("Player disconnected:", socket.id);
 
-    room.players = room.players.filter(
-      id => id !== socket.id
-    );
+  room.paused = true;
+  room.pausedAt ??= Date.now();
 
-    if (room.players.length === 0) {
-      rooms.delete(roomCode);
-      console.log("Room deleted:", roomCode);
-    } else {
-      io.to(roomCode).emit(
-        "opponent_disconnected",
-        "Your opponent disconnected"
+  session.deadline = Date.now() + RECONNECT_TIME;
+
+  io.to(roomCode).emit("opponent_reconnecting", {
+    deadline: session.deadline
+  });
+
+  session.timer = setTimeout(() => {
+    if (sessions.get(sessionId) !== session) return;
+    if (rooms.get(roomCode) !== room) return;
+
+    const opponentIndex = 1 - session.playerIndex;
+
+    const opponentId = room.players[opponentIndex];
+
+    const opponent = io.sockets.sockets.get(opponentId);
+
+    if (
+      opponent &&
+      (room.status === "playing" ||
+        room.status === "removing")
+    ) {
+      const stats = getMatchStats(
+        room,
+        opponentIndex + 1
       );
 
-      room.status = "waiting";
-room.stacks = [[], []];
-room.locked = [false, false];
-room.turn = 0;
-room.rematch = [false, false];
+      opponent.emit("game_over", {
+        ...stats,
+        reason: "disconnect"
+      });
+    } else if (opponent) {
+      opponent.emit("opponent_left");
     }
-  });
+
+    closeRoom(roomCode);
+
+    console.log("Reconnection expired:", roomCode);
+
+  }, RECONNECT_TIME);
+});
 });
 
 // Start server
