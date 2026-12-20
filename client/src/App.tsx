@@ -247,6 +247,30 @@ const [copyMessage, setCopyMessage] = useState("");
 const [notice, setNotice] = useState("");
 const [restoredSession, setRestoredSession] =
   useState<RestoredSession | null>(null);
+  const [started, setStarted] = useState(false);
+useEffect(() => {
+  if (!musicOn) {
+    stopMusic();
+    return;
+  }
+
+  function unlockAudio() {
+    void startMusic();
+  }
+
+  void startMusic();
+
+  window.addEventListener("pointerdown", unlockAudio);
+  window.addEventListener("touchend", unlockAudio);
+  window.addEventListener("keydown", unlockAudio);
+
+  return () => {
+    window.removeEventListener("pointerdown", unlockAudio);
+    window.removeEventListener("touchend", unlockAudio);
+    window.removeEventListener("keydown", unlockAudio);
+    stopMusic();
+  };
+}, [musicOn]);
 useEffect(() => {
   function handleCreated(code: string) {
     setRoomCode(code);
@@ -361,10 +385,17 @@ function toggleMusic() {
   if (musicOn) {
     stopMusic();
   } else {
-    startMusic();
+    void startMusic();
   }
 
-  setMusicOn(!musicOn);
+  setMusicOn(previous => !previous);
+}
+function startGame() {
+  if (musicOn) {
+    void startMusic();
+  }
+
+  setStarted(true);
 }
 async function copyRoomCode() {
   try {
@@ -437,7 +468,29 @@ function joinRoom() {
   setError("");
   socket.emit("join_room", inputCode);
 }
+if (!started && mode !== "online" && mode !== "waiting") {
+  return (
+    <button
+      type="button"
+      className="opening-screen"
+      onClick={startGame}
+    >
+      <span className="opening-title">
+        Colour Roulette
+      </span>
 
+      <span className="opening-candies" aria-hidden="true">
+        <span className="intro-candy red" />
+        <span className="intro-candy yellow" />
+        <span className="intro-candy blue" />
+      </span>
+
+      <span className="tap-text">
+        Tap to Play
+      </span>
+    </button>
+  );
+}
     return (
     <main>
       <button

@@ -38,14 +38,16 @@ function playNote(frequency: number) {
   oscillator.stop(now + 0.65);
 }
 
-export function startMusic() {
-  if (interval !== null) return;
-
-  if (!audio) {
+export async function startMusic() {
+  if (!audio || audio.state === "closed") {
     audio = new AudioContext();
   }
 
-  void audio.resume();
+  if (audio.state !== "running") {
+    await audio.resume();
+  }
+
+  if (interval !== null) return;
 
   playNote(melody[index]);
   index = (index + 1) % melody.length;
@@ -55,7 +57,6 @@ export function startMusic() {
     index = (index + 1) % melody.length;
   }, 450);
 }
-
 export function stopMusic() {
   if (interval !== null) {
     clearInterval(interval);
