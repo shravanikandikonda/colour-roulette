@@ -248,29 +248,7 @@ const [notice, setNotice] = useState("");
 const [restoredSession, setRestoredSession] =
   useState<RestoredSession | null>(null);
   const [started, setStarted] = useState(false);
-useEffect(() => {
-  if (!musicOn) {
-    stopMusic();
-    return;
-  }
 
-  function unlockAudio() {
-    void startMusic();
-  }
-
-  void startMusic();
-
-  window.addEventListener("pointerdown", unlockAudio);
-  window.addEventListener("touchend", unlockAudio);
-  window.addEventListener("keydown", unlockAudio);
-
-  return () => {
-    window.removeEventListener("pointerdown", unlockAudio);
-    window.removeEventListener("touchend", unlockAudio);
-    window.removeEventListener("keydown", unlockAudio);
-    stopMusic();
-  };
-}, [musicOn]);
 useEffect(() => {
   function handleCreated(code: string) {
     setRoomCode(code);
