@@ -5,17 +5,18 @@ const cors = require("cors");
 
 const app = express();
 
-app.use(cors({
-  origin: "http://localhost:5173"
-}));
+const CLIENT_URL =
+  process.env.CLIENT_URL || "http://localhost:5173";
 
+app.use(cors({
+  origin: CLIENT_URL
+}));
 app.use(express.json());
 
 const server = http.createServer(app);
-
 const io = new Server(server, {
   cors: {
-    origin: "http://localhost:5173"
+    origin: CLIENT_URL
   }
 });
 
@@ -708,8 +709,9 @@ socket.on("disconnect", (reason) => {
 });
 
 // Start server
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
-server.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`Server running on port ${PORT}`);
 });
+
