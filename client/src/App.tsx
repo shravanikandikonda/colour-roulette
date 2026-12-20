@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { socket } from "./socket";
 import confetti from "canvas-confetti";
 import {COLORS, type Color} from './gameLogic'
@@ -238,7 +238,7 @@ export default function App() {
  const [mode, setMode] = useState<
   "home" | "offline" | "create" | "join" | "waiting" | "online"
 >("home");
-
+const rulesRef = useRef<HTMLDialogElement>(null);
 const [roomCode, setRoomCode] = useState("");
 const [inputCode, setInputCode] = useState("");
 const [error, setError] = useState("");
@@ -450,6 +450,44 @@ function joinRoom() {
       </button>
 
       <h1>Colour Roulette</h1>
+      {mode === "home" && (
+  <button
+    className="rules-button"
+    onClick={() => rulesRef.current?.showModal()}
+  >
+    How to Play
+  </button>
+)}
+
+<dialog ref={rulesRef} className="rules-dialog">
+  <h2>How to Play</h2>
+
+  <ol>
+    <li>Choose a difficulty and invite a friend.</li>
+
+    <li>Build your secret candy stack in any order.</li>
+
+    <li>Lock your stack when you're ready.</li>
+
+    <li>Take turns guessing a colour in your opponent's stack.</li>
+
+    <li>
+      When your opponent guesses correctly, remove candies
+      from the bottom up to and including the first matching candy.
+    </li>
+
+    <li>If the colour is missing, the guessing player loses their turn.</li>
+
+    <li>Empty your opponent's stack first to win!</li>
+  </ol>
+
+  <button
+    className="play-again"
+    onClick={() => rulesRef.current?.close()}
+  >
+    Got it!
+  </button>
+</dialog>
       {(mode === "home" || mode === "join") &&
   sessionStorage.getItem("activeRoom") && (
     <div className="resume-game">
